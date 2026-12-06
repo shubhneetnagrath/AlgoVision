@@ -1,125 +1,75 @@
-# AlgoVision — Complete DSA Learning & Visualization Platform
+# AlgoVision — DSA Learning & Visualization Platform
 
-A full-stack educational web app that turns the entire Data Structures & Algorithms syllabus into
-interactive, step-by-step animations, with pseudocode, real code, complexity analysis, practice
-problems, quizzes and progress tracking.
+AlgoVision is an interactive Data Structures and Algorithms learning platform built with Next.js, React and TypeScript. It includes topic lessons, algorithm visualizations, complexity analysis, practice, quizzes, a roadmap and progress tracking.
 
-Built with **Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS v4 · Drizzle ORM · PostgreSQL**.
+## Requirements
+
+- Node.js 20.9 or newer
+- npm
+- PostgreSQL is optional (only needed for server-backed progress sync)
 
 ## Run locally
 
 ```bash
-npm install                 # install dependencies
-cp .env.example .env        # if needed: DATABASE_URL=postgresql://user:pass@127.0.0.1:5432/app_db
-npx drizzle-kit push        # create the learning_progress table
-npm run dev                 # http://localhost:3000
+npm install
+npm run dev
 ```
 
-Production:
+Open http://localhost:3000.
+
+Progress is saved in the browser by default. To enable database-backed progress, copy `.env.example` to `.env.local`, set `DATABASE_URL` to a PostgreSQL connection string, then run:
 
 ```bash
+npm run db:push
+```
+
+Never commit `.env.local` or expose database credentials in client-side code.
+
+## Checks
+
+```bash
+npm run typecheck
+npm run lint
 npm run build
-npm run start
 ```
 
-Quality checks:
-
-```bash
-npx next typegen            # route type generation
-npx tsc --noEmit            # type safety
-npm run build               # production build
-npm run lint                # eslint
-```
-
-Algorithm self-tests (unit tests for every implementation) run inside the app:
-
-- UI: `/tests`
-- JSON: `GET /api/tests`
-
-They assert sorting correctness (empty / single / duplicate / negative inputs), exact traversal
-orders, shortest-path distances, DP recurrences, backtracking counts, greedy results, and that all
-101 algorithms survive empty/invalid input.
-
-## Deploy to GitHub
-
-```bash
-git init
-git add .
-git commit -m "AlgoVision: complete DSA learning & visualization platform"
-git branch -M main
-git remote add origin https://github.com/<your-user>/algovision.git
-git push -u origin main
-```
+The algorithm self-test report is available at `/tests`; its JSON endpoint is `GET /api/tests`.
 
 ## Deploy to Vercel
 
-1. Push the repository to GitHub (above).
-2. Go to <https://vercel.com/new> and import the repository (framework is auto-detected as Next.js).
-3. Add the environment variable `DATABASE_URL` pointing at a managed Postgres instance
-   (Vercel Postgres, Neon, Supabase, Railway…). Keep the connection string secret — it is read
-   only on the server in `src/db/index.ts`.
-4. Deploy. Then apply the schema once from your machine against the production database:
-   `DATABASE_URL="<prod-url>" npx drizzle-kit push`.
-5. Verify `/api/health` returns `{ "ok": true }` and `/api/tests` reports 12/12 passing.
+1. Push this project to a GitHub repository.
+2. In Vercel, choose **Add New → Project** and import that repository.
+3. Keep the detected framework as **Next.js**. The default install and build commands (`npm install` and `npm run build`) are configured in `package.json`.
+4. Deploy. **No environment variables are required for the app to build and run.** Progress will use browser localStorage.
+5. Optional: to enable cross-device/server-backed progress, provision PostgreSQL (for example, Neon or Supabase), add `DATABASE_URL` in the Vercel project's Environment Variables for the relevant environments, then run `npm run db:push` from a trusted local terminal with that production URL. Redeploy if you changed environment variables.
+6. Verify the deployment by opening `/api/health`, `/api/tests`, and the main application page.
 
-CLI alternative:
+For CLI deployment:
 
 ```bash
-npm i -g vercel
-vercel            # preview
-vercel --prod     # production
+npx vercel
+npx vercel --prod
 ```
 
-## Architecture
+## GitHub upload
 
-```
-src/
-├── app/
-│   ├── layout.tsx                 # shell: sidebar + header + global search
-│   ├── page.tsx                   # landing page
-│   ├── dashboard/                 # learning cockpit (progress, continue, module stats)
-│   ├── roadmap/                   # phased DSA roadmap
-│   ├── learn/[module]/            # module index
-│   ├── learn/[module]/[topic]/    # full topic learning page
-│   ├── visualizer/                # algorithm visualizer + category picker
-│   ├── complexity/                # complexity analyzer (curves + measured counts)
-│   ├── playground/                # code playground (C/C++/Python + real execution)
-│   ├── practice/                  # filterable practice problems
-│   ├── quiz/                      # topic quizzes + mixed drill
-│   ├── progress/                  # progress dashboard
-│   ├── tests/                     # algorithm self-test report
-│   └── api/{health,progress,tests}/
-├── components/
-│   ├── layout/Shell.tsx           # navigation, collapsible modules, global search
-│   ├── viz/renderers.tsx          # array / list / stack / queue / hash / tree / graph / table / call stack renderers
-│   ├── viz/Player.tsx             # universal playback controls + input panel + graph editor
-│   ├── learn/TopicLearn.tsx       # topic page composition
-│   ├── learn/Quiz.tsx             # quiz + practice components
-│   └── ComplexityChart.tsx        # interactive growth curves
-├── data/
-│   ├── types.ts                   # curriculum types
-│   ├── curriculum-a/b/c/d.ts      # 69 topics of learning content
-│   ├── curriculum.ts              # registry + search + roadmap helpers
-│   └── code.ts                    # C / C++ / Python reference library
-├── lib/
-│   ├── viz/types.ts               # Step / VizState / event model (the engine contract)
-│   ├── algorithms/*.ts            # 101 algorithm implementations emitting steps
-│   ├── tests/suite.ts             # unit tests for the algorithms
-│   └── progress.ts                # localStorage + DB-backed progress hook
-└── db/{index.ts,schema.ts}        # Drizzle + PostgreSQL
+If the repository already exists, extract this ZIP into the repository working directory, review the changes, then commit and push:
+
+```bash
+git add .
+git commit -m "Fix AlgoVision deployment configuration"
+git push
 ```
 
-### The visualization engine
+## Project structure
 
-Algorithms never touch the DOM. Each one runs once and records an **immutable snapshot** for every
-event (`compare`, `swap`, `insert`, `delete`, `visit`, `traverse`, `pointer`, `update`, `push`,
-`pop`, `sorted`, `return`, `decision`, `reject`, `accept`). Playback only indexes into that array,
-which is why start / pause / resume / reset / previous / next / scrub / speed work identically for
-sorting bars, linked-list pointers, hash buckets, DP tables, recursion trees and graph traversals —
-and why there are no animation race conditions.
+- `src/app/` — Next.js routes and API endpoints
+- `src/components/` — layout, learning and visualization UI
+- `src/data/` — curriculum and language reference content
+- `src/lib/algorithms/` — algorithm implementations
+- `src/lib/tests/` — algorithm self-tests
+- `src/db/` — optional PostgreSQL persistence using Drizzle ORM
 
-### Honesty about execution
+## Persistence behavior
 
-The playground executes AlgoVision's own TypeScript implementations in the browser (real output,
-real operation counters). C, C++ and Python listings are clearly labelled **reference source** —
-the app never fabricates compiler output.
+The browser's localStorage is the default progress store. When `DATABASE_URL` is configured, API routes also attempt to read and write progress to PostgreSQL. If the database is not configured or is unavailable, the app remains usable with local progress.

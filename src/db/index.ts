@@ -1,24 +1,26 @@
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 
-const databaseUrl = process.env.DATABASE_URL;
+let pool: Pool | undefined;
+let database: ReturnType<typeof drizzle> | undefined;
 
-if (!databaseUrl) {
-  throw new Error("DATABASE_URL is required");
+/** Returns the database client when DATABASE_URL is configured.
+ * The app deliberately remains usable without PostgreSQL: progress is also
+ * stored in the browser's localStorage.
+ */
+export function getDb() {
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString) return null;
+
+  if (!pool) {
+    pool = new Pool({
+      connectionString,
+      max: 5,
+      idleTimeoutMillis: 30_000,
+      connectionTimeoutMillis: 5_000,
+      ssl: process.env.NODE_ENV === "production" ? { rejectUnauthorized: false } : undefined,
+    });
+    database = drizzle(pool);
+  }
+  return database!;
 }
-
-const globalForDb = globalThis as typeof globalThis & {
-  __arenaNextJsPostgresqlPool?: Pool;
-};
-
-export const pool =
-  globalForDb.__arenaNextJsPostgresqlPool ??
-  new Pool({
-    connectionString: databaseUrl,
-  });
-
-if (process.env.NODE_ENV !== "production") {
-  globalForDb.__arenaNextJsPostgresqlPool = pool;
-}
-
-export const db = drizzle(pool);

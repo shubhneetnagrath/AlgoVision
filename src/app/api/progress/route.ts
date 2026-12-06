@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
-import { db } from "@/db";
+import { getDb } from "@/db";
 import { learningProgress } from "@/db/schema";
 
 export const dynamic = "force-dynamic";
@@ -9,6 +9,8 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const userId = url.searchParams.get("userId");
   if (!userId) return NextResponse.json({ rows: [] });
+  const db = getDb();
+  if (!db) return NextResponse.json({ rows: [] });
   try {
     const rows = await db.select().from(learningProgress).where(eq(learningProgress.userId, userId));
     return NextResponse.json({ rows });
@@ -28,6 +30,8 @@ export async function POST(request: Request) {
   if (!userId || !kind || !slug || !status) {
     return NextResponse.json({ ok: false, error: "userId, kind, slug and status are required" }, { status: 400 });
   }
+  const db = getDb();
+  if (!db) return NextResponse.json({ ok: false, storage: "local-only" });
   try {
     const existing = await db
       .select()
